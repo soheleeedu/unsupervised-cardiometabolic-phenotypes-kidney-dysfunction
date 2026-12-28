@@ -180,6 +180,30 @@ def main():
     best_k_gmm = int(sel_df[sel_df.method == "Gaussian Mixture"].sort_values("bic").iloc[0]["K"])
     print(f"\nBest K-Means K = {best_k_km} (Silhouette), Best GMM K = {best_k_gmm} (BIC)")
 
+  #----------------------------------------------------------------------
+    # 150 Bootstrap Cluster Stability Assessment (Adjusted Rand Index)
+    # -------------------------------------------------------------------------
+    print("\n>>> Running 150 bootstrap resamples for K=5 GMM stability evaluation...")
+    ref_labels = gmm_labels[best_k_gmm]
+    n_samples = len(X)
+    n_boots = 150
+    boot_aris = []
+    rng = np.random.default_rng(SEED)
+
+    for b in range(n_boots):
+        b_idx = rng.choice(n_samples, size=n_samples, replace=True)
+        X_b = X[b_idx]
+        gm_b = GaussianMixture(n_components=best_k_gmm, covariance_type="full", reg_covar=1e-4,
+                              n_init=1, max_iter=150, tol=1e-4, random_state=SEED + b).fit(X_b)
+        pred_b = gm_b.predict(X)
+        boot_aris.append(adjusted_rand_score(ref_labels, pred_b))
+
+    boot_aris = np.array(boot_aris)
+    mean_ari = float(np.mean(boot_aris))
+    ari_lo = float(np.percentile(boot_aris, 2.5))
+    ari_hi = float(np.percentile(boot_aris, 97.5))
+    print(f"Cluster Assignment Stability (150 Bootstrap Replicates): Mean ARI = {mean_ari:.2f} (95% CI: {ari_lo:.2f}–{ari_hi:.2f})")     
+
     # Characterization function
     def build_summary(labels, K, method_name):
         res = []
